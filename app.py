@@ -151,7 +151,7 @@ with tab1:
         horizontal=True
     )
 
-st.write("**Coba contoh cepat:**")
+    st.write("**Coba contoh cepat:**")
     if "input_text" not in st.session_state:
         st.session_state.input_text = ""
     if "selected_example" not in st.session_state:
