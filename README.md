@@ -1,4 +1,4 @@
-# Cek Sarkas AI 🙃
+# SENSE: Sarcasm-Aware Sentiment Engine 🙃
 
 Web app buat mendeteksi kalimat **sarkasme** sekaligus melakukan **Sentiment-Flip**—biar ketahuan mana pujian tulus dan mana sindiran halus, ditenagai model **RoBERTa-base (Fine-Tuned)**.
 
@@ -10,7 +10,7 @@ Web app buat mendeteksi kalimat **sarkasme** sekaligus melakukan **Sentiment-Fli
 ## Kenapa Bikin Ini? 🫠
 Model analisis sentimen biasa sering "ketipu" sama kalimat sarkas. Contohnya: *"Wah keren banget ya, macet 3 jam di jalan bikin hari ini makin indah"*—kalimat ini sering kebaca **Positif** cuma gara-gara ada kata *"keren"* dan *"indah"*.
 
-**Cek Sarkas AI** ngecek dulu apakah kalimatnya sarkas atau nggak. Kalau iya, sentimennya otomatis dibalik (**Sentiment-Flip**) supaya hasilnya sesuai sama maksud asli si penulis.
+**SENSE** ngecek dulu apakah kalimatnya sarkas atau nggak. Kalau iya, sentimennya otomatis dibalik (**Sentiment-Flip**) supaya hasilnya sesuai sama maksud asli si penulis.
 
 ## Cara Kerjanya Gimana? 💭
 1. **Input Teks (ID / EN)** — Bisa cek satu kalimat (*Single*) atau borongan sampai 15 baris sekaligus (*Batch*).
