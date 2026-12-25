@@ -11,6 +11,26 @@ st.set_page_config(
     layout="centered"
 )
 
+# Warna khusus (biru) untuk card contoh yang sedang dipilih agar beda dari tombol Analisis (merah)
+st.markdown(
+    """
+    <style>
+    div[data-testid="stHorizontalBlock"] button[kind="primary"],
+    div[data-testid="stColumn"] button[kind="primary"] {
+        background-color: #2563eb !important;
+        border-color: #3b82f6 !important;
+        color: #ffffff !important;
+    }
+    div[data-testid="stHorizontalBlock"] button[kind="primary"]:hover,
+    div[data-testid="stColumn"] button[kind="primary"]:hover {
+        background-color: #1d4ed8 !important;
+        border-color: #2563eb !important;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
 SARCASM_MODEL_ID = "kentzieatata/ceksarkas-roberta"
 SENTIMENT_MODEL_ID = "cardiffnlp/twitter-roberta-base-sentiment-latest"
 
@@ -114,6 +134,7 @@ def analyze_text(text_en: str, sarkas_tok, sarkas_mod, sent_tok, sent_mod):
         "flip_note": flip_note,
     }
 
+# --- SIDEBAR ---
 with st.sidebar:
     st.header("📌 Info Proyek")
     st.markdown(
@@ -139,11 +160,13 @@ with st.sidebar:
     st.dataframe(perf_df, hide_index=True, use_container_width=True)
     st.caption("Model Hub: `kentzieatata/ceksarkas-roberta`")
 
+# --- HEADER ---
 st.title("🔍 Cek Sarkas AI")
 st.caption("Deteksi Sarkasme & **Sentiment-Flip** berbasis **RoBERTa-base (Fine-Tuned)**.")
 
 tab1, tab2 = st.tabs(["🔎 Analisis Tunggal", "📋 Analisis Massal (Batch)"])
 
+# ================= TAB 1: ANALISIS TUNGGAL =================
 with tab1:
     bahasa = st.radio(
         "Pilih bahasa input:",
@@ -242,7 +265,7 @@ with tab1:
                 "konteks budaya lokal atau referensi tokoh spesifik masih menjadi ruang pengembangan selanjutnya."
             )
 
-
+# ================= TAB 2: ANALISIS MASSAL (BATCH) =================
 with tab2:
     st.write("Masukkan beberapa kalimat sekaligus (**1 baris = 1 kalimat**, maksimal 15 baris).")
     batch_lang = st.radio(
@@ -251,24 +274,71 @@ with tab2:
         horizontal=True,
         key="batch_lang"
     )
-   if batch_lang.startswith("Bahasa Indonesia"):
-        batch_default = (
+
+    if "batch_input_text" not in st.session_state:
+        st.session_state.batch_input_text = ""
+    if "selected_batch_ex" not in st.session_state:
+        st.session_state.selected_batch_ex = None
+    if st.session_state.get("last_batch_lang") != batch_lang:
+        st.session_state.last_batch_lang = batch_lang
+        st.session_state.selected_batch_ex = None
+
+    def pilih_contoh_batch(ex_id, teks):
+        st.session_state.selected_batch_ex = ex_id
+        st.session_state.batch_input_text = teks
+
+    st.write("**Coba contoh paket cepat:**")
+    if batch_lang.startswith("Bahasa Indonesia"):
+        b1_label = "Contoh Paket 1 (ID)"
+        b1_text = (
             "Wah hebat banget pelayanannya, nunggu 2 jam baru dilayani.\n"
             "Makanannya enak dan pelayanannya ramah sekali.\n"
             "Senang sekali rasanya WiFi mati tepat saat mau kumpul tugas."
         )
+        b2_label = "Contoh Paket 2 (ID)"
+        b2_text = (
+            "Keren banget sih, baru jam 8 pagi tapi tugas udah numpuk kayak gunung.\n"
+            "Rapat evaluasi proyek akan dilaksanakan besok pagi di ruang kelas.\n"
+            "Sungguh pengalaman luar biasa, laptop nge-hang pas lagi presentasi."
+        )
     else:
-        batch_default = (
+        b1_label = "Contoh Paket 1 (EN)"
+        b1_text = (
             "Oh wonderful, another 3-hour meeting that could have been an email.\n"
             "The food was delicious and the staff were very friendly.\n"
             "I just love it when the WiFi dies right before my deadline."
         )
+        b2_label = "Contoh Paket 2 (EN)"
+        b2_text = (
+            "What a great morning, I spilled coffee all over my white shirt.\n"
+            "The project evaluation meeting will be held tomorrow morning at nine.\n"
+            "Nothing beats waiting two hours in traffic on a rainy Friday."
+        )
+
+    cb1, cb2 = st.columns(2)
+    is_b1 = st.session_state.selected_batch_ex == "b1"
+    is_b2 = st.session_state.selected_batch_ex == "b2"
+
+    cb1.button(
+        f"✓ {b1_label}" if is_b1 else b1_label,
+        type="primary" if is_b1 else "secondary",
+        use_container_width=True,
+        on_click=pilih_contoh_batch,
+        args=("b1", b1_text),
+    )
+    cb2.button(
+        f"✓ {b2_label}" if is_b2 else b2_label,
+        type="primary" if is_b2 else "secondary",
+        use_container_width=True,
+        on_click=pilih_contoh_batch,
+        args=("b2", b2_text),
+    )
 
     batch_input = st.text_area(
         "Daftar kalimat:",
-        value=batch_default,
+        key="batch_input_text",
         height=140,
-        key=f"batch_input_{batch_lang}"
+        placeholder="Ketik beberapa kalimat di sini (1 baris = 1 kalimat)..."
     )
 
     if st.button("Analisis Semua Baris", type="primary", use_container_width=True):
