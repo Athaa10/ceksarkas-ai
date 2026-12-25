@@ -7,12 +7,11 @@ from transformers import AutoTokenizer, AutoModelForSequenceClassification
 from deep_translator import GoogleTranslator, MyMemoryTranslator
 
 st.set_page_config(
-    page_title="Cek Sarkas AI",
+    page_title="SENSE — Sarcasm-Aware Sentiment Engine",
     page_icon="🔍",
     layout="centered"
 )
 
-# --- CUSTOM STYLING ---
 st.markdown(
     """
     <style>
@@ -294,12 +293,11 @@ def analyze_text(text_en: str, sarkas_tok, sarkas_mod, sent_tok, sent_mod, lang:
         "flip_note": flip_note,
     }
 
-# --- SIDEBAR ---
 with st.sidebar:
     st.header("📌 Info Proyek")
     st.markdown(
         """
-        **Cek Sarkas AI** mendeteksi kalimat sarkasme sekaligus melakukan **Sentiment-Flip**
+        **SENSE** (*Sarcasm-Aware Sentiment Engine*) mendeteksi kalimat sarkasme sekaligus melakukan **Sentiment-Flip**
         untuk mengungkap maksud sebenarnya di balik pujian palsu atau sindiran.
 
         **Alur Sistem:**
@@ -320,13 +318,12 @@ with st.sidebar:
     st.dataframe(perf_df, hide_index=True, use_container_width=True)
     st.caption("🤗 Model Hub: `kentzieatata/ceksarkas-roberta`")
 
-# --- HERO HEADER ---
 st.markdown(
     """
     <div class="hero-card">
-        <div class="hero-title">🔍 Cek Sarkas AI</div>
+        <div class="hero-title">🔍 SENSE</div>
         <div class="hero-sub">
-            Deteksi Sarkasme &amp; <strong>Sentiment-Flip</strong> untuk mengungkap makna asli di balik sindiran atau pujian palsu.
+            <strong>Sarcasm-Aware Sentiment Engine</strong> — Mengungkap makna asli di balik sindiran atau pujian palsu.
         </div>
         <div class="badge-row">
             <span class="badge">RoBERTa-base Fine-Tuned</span>
@@ -655,7 +652,7 @@ with tab2:
             st.download_button(
                 "⬇️ Download Hasil (CSV)" if is_id_batch else "⬇️ Download Results (CSV)",
                 data=csv_data,
-                file_name="hasil_ceksarkas_ai_id.csv" if is_id_batch else "ceksarkas_ai_results_en.csv",
+                file_name="hasil_sense_id.csv" if is_id_batch else "sense_results_en.csv",
                 mime="text/csv",
                 use_container_width=True
             )
