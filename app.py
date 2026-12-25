@@ -151,23 +151,52 @@ with tab1:
         horizontal=True
     )
 
-    st.write("**Coba contoh cepat:**")
+st.write("**Coba contoh cepat:**")
     if "input_text" not in st.session_state:
         st.session_state.input_text = ""
+    if "selected_example" not in st.session_state:
+        st.session_state.selected_example = None
+    if st.session_state.get("last_lang") != bahasa:
+        st.session_state.last_lang = bahasa
+        st.session_state.selected_example = None
 
-    c_ex1, c_ex2, c_ex3, c_ex4 = st.columns(4)
-    if c_ex1.button("Sarkas (ID)", use_container_width=True):
-        st.session_state.input_text = "Wah keren banget ya, macet 3 jam di jalan bikin hari ini makin indah."
-    if c_ex2.button("Biasa (ID)", use_container_width=True):
-        st.session_state.input_text = "Terima kasih banyak sudah membantu menyelesaikan tugas ini tepat waktu."
-    if c_ex3.button("Sarkas (EN)", use_container_width=True):
-        st.session_state.input_text = "Oh wonderful, another 3-hour meeting that could have been an email."
-    if c_ex4.button("Biasa (EN)", use_container_width=True):
-        st.session_state.input_text = "The weather is really pleasant today, perfect for a morning walk."
+    def pilih_contoh(ex_id, teks):
+        st.session_state.selected_example = ex_id
+        st.session_state.input_text = teks
+
+    if bahasa.startswith("Bahasa Indonesia"):
+        ex1_label = "Contoh Kalimat 1 (ID)"
+        ex1_text = "Wah keren banget ya, macet 3 jam di jalan bikin hari ini makin indah."
+        ex2_label = "Contoh Kalimat 2 (ID)"
+        ex2_text = "Rapat evaluasi proyek akan dilaksanakan besok pagi pukul sembilan di ruang kelas."
+    else:
+        ex1_label = "Contoh Kalimat 1 (EN)"
+        ex1_text = "Oh wonderful, another 3-hour meeting that could have been an email."
+        ex2_label = "Contoh Kalimat 2 (EN)"
+        ex2_text = "The project evaluation meeting will be held tomorrow morning at nine in the main room."
+
+    c_ex1, c_ex2 = st.columns(2)
+    is_ex1 = st.session_state.selected_example == "ex1"
+    is_ex2 = st.session_state.selected_example == "ex2"
+
+    c_ex1.button(
+        f"✓ {ex1_label}" if is_ex1 else ex1_label,
+        type="primary" if is_ex1 else "secondary",
+        use_container_width=True,
+        on_click=pilih_contoh,
+        args=("ex1", ex1_text),
+    )
+    c_ex2.button(
+        f"✓ {ex2_label}" if is_ex2 else ex2_label,
+        type="primary" if is_ex2 else "secondary",
+        use_container_width=True,
+        on_click=pilih_contoh,
+        args=("ex2", ex2_text),
+    )
 
     user_text = st.text_area(
         "Masukkan kalimat yang ingin dianalisis:",
-        value=st.session_state.input_text,
+        key="input_text",
         height=110,
         placeholder="Ketik kalimat di sini..."
     )
