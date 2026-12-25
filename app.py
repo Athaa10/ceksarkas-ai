@@ -1,0 +1,249 @@
+import streamlit as st
+import pandas as pd
+import torch
+from transformers import AutoTokenizer, AutoModelForSequenceClassification
+from deep_translator import GoogleTranslator
+
+st.set_page_config(
+    page_title="Cek Sarkas AI",
+    page_icon="🔍",
+    layout="centered"
+)
+
+SARCASM_MODEL_ID = "kentzieatata/ceksarkas-roberta"
+SENTIMENT_MODEL_ID = "cardiffnlp/twitter-roberta-base-sentiment-latest"
+
+@st.cache_resource
+def load_models():
+    sarkas_tok = AutoTokenizer.from_pretrained(SARCASM_MODEL_ID)
+    sarkas_mod = AutoModelForSequenceClassification.from_pretrained(SARCASM_MODEL_ID)
+    sarkas_mod.eval()
+
+    sent_tok = AutoTokenizer.from_pretrained(SENTIMENT_MODEL_ID)
+    sent_mod = AutoModelForSequenceClassification.from_pretrained(SENTIMENT_MODEL_ID)
+    sent_mod.eval()
+
+    return sarkas_tok, sarkas_mod, sent_tok, sent_mod
+
+def translate_to_en(text: str):
+    """Menerjemahkan teks Bahasa Indonesia ke Bahasa Inggris dengan penanganan error yang bersih."""
+    try:
+        translated = GoogleTranslator(source="id", target="en").translate(text)
+        if not translated or not translated.strip():
+            return None, "Hasil terjemahan kosong. Coba gunakan kalimat yang lebih lengkap."
+        return translated.strip(), None
+    except Exception as e:
+        return None, f"Layanan terjemahan sedang bermasalah: {e}"
+
+def analyze_text(text_en: str, sarkas_tok, sarkas_mod, sent_tok, sent_mod):
+    s_inputs = sarkas_tok(
+        text_en, return_tensors="pt", truncation=True, max_length=96, padding=True
+    )
+    with torch.no_grad():
+        s_probs = torch.softmax(sarkas_mod(**s_inputs).logits, dim=-1)[0]
+
+    prob_non_sarkas = float(s_probs[0]) * 100
+    prob_sarkas = float(s_probs[1]) * 100
+    is_sarcastic = prob_sarkas >= prob_non_sarkas
+    sarkas_label = "Sarkasme" if is_sarcastic else "Non-Sarkasme"
+    sarkas_conf = max(prob_sarkas, prob_non_sarkas)
+
+    sent_inputs = sent_tok(
+        text_en, return_tensors="pt", truncation=True, max_length=128, padding=True
+    )
+    with torch.no_grad():
+        sent_probs = torch.softmax(sent_mod(**sent_inputs).logits, dim=-1)[0]
+
+    id2label = sent_mod.config.id2label
+    top_idx = int(torch.argmax(sent_probs))
+    raw_sent = str(id2label[top_idx]).lower()
+    sent_conf = float(sent_probs[top_idx]) * 100
+
+    label_map = {"positive": "Positif", "neutral": "Netral", "negative": "Negatif"}
+    surface_sentiment = label_map.get(raw_sent, "Netral")
+
+    if is_sarcastic:
+        if surface_sentiment == "Positif":
+            true_sentiment = "Negatif (Terbalik oleh Sarkasme)"
+            flip_note = "Kalimat terdengar memuji secara literal, tetapi karena terdeteksi sarkasme, maksud sebenarnya adalah **Negatif / Sindiran**."
+        elif surface_sentiment == "Netral":
+            true_sentiment = "Negatif (Sindiran Halus)"
+            flip_note = "Kalimat terdengar datar/netral secara literal, tetapi mengandung **sindiran implisit**."
+        else:
+            true_sentiment = "Negatif (Kritik / Sarkasme Tajam)"
+            flip_note = "Kalimat sudah bernada negatif dan diperkuat oleh gaya bahasa sarkasme."
+    else:
+        true_sentiment = f"{surface_sentiment} (Tetap / Jujur)"
+        flip_note = "Tidak terdeteksi sarkasme, sehingga sentimen sebenarnya **sama** dengan makna literal kalimat."
+
+    return {
+        "sarkas_label": sarkas_label,
+        "is_sarcastic": is_sarcastic,
+        "sarkas_conf": sarkas_conf,
+        "prob_sarkas": prob_sarkas,
+        "prob_non_sarkas": prob_non_sarkas,
+        "surface_sentiment": surface_sentiment,
+        "sent_conf": sent_conf,
+        "true_sentiment": true_sentiment,
+        "flip_note": flip_note,
+    }
+
+with st.sidebar:
+    st.header("📌 Info Proyek")
+    st.markdown(
+        """
+        **Cek Sarkas AI** mendeteksi kalimat sarkasme sekaligus melakukan **Sentiment-Flip**
+        untuk mengungkap maksud sebenarnya di balik pujian palsu atau sindiran.
+
+        **Alur Sistem:**
+        1. Input Teks (ID / EN)
+        2. Auto-Translate (ID → EN)
+        3. Deteksi Sarkasme (`RoBERTa-base` *Fine-Tuned*)
+        4. Analisis Sentimen Permukaan (`Twitter-RoBERTa`)
+        5. *Sentiment-Flip Engine*
+        """
+    )
+    st.divider()
+    st.subheader("📊 Perbandingan 3 Model (Test Set)")
+    perf_df = pd.DataFrame({
+        "Model": ["Baseline (SVM)", "DistilBERT", "RoBERTa-base"],
+        "Accuracy": ["73.28%", "81.98%", "84.69%"],
+        "Macro F1": ["73.28%", "81.97%", "84.67%"],
+    })
+    st.dataframe(perf_df, hide_index=True, use_container_width=True)
+    st.caption("Model Hub: `kentzieatata/ceksarkas-roberta`")
+
+st.title("🔍 Cek Sarkas AI")
+st.caption("Deteksi Sarkasme & **Sentiment-Flip** berbasis **RoBERTa-base (Fine-Tuned)**.")
+
+tab1, tab2 = st.tabs(["🔎 Analisis Tunggal", "📋 Analisis Massal (Batch)"])
+
+with tab1:
+    bahasa = st.radio(
+        "Pilih bahasa input:",
+        ["Bahasa Indonesia (Auto-Translate ke Inggris)", "Bahasa Inggris (Langsung ke Model)"],
+        horizontal=True
+    )
+
+    st.write("**Coba contoh cepat:**")
+    if "input_text" not in st.session_state:
+        st.session_state.input_text = ""
+
+    c_ex1, c_ex2, c_ex3, c_ex4 = st.columns(4)
+    if c_ex1.button("Sarkas (ID)", use_container_width=True):
+        st.session_state.input_text = "Wah keren banget ya, macet 3 jam di jalan bikin hari ini makin indah."
+    if c_ex2.button("Biasa (ID)", use_container_width=True):
+        st.session_state.input_text = "Terima kasih banyak sudah membantu menyelesaikan tugas ini tepat waktu."
+    if c_ex3.button("Sarkas (EN)", use_container_width=True):
+        st.session_state.input_text = "Oh wonderful, another 3-hour meeting that could have been an email."
+    if c_ex4.button("Biasa (EN)", use_container_width=True):
+        st.session_state.input_text = "The weather is really pleasant today, perfect for a morning walk."
+
+    user_text = st.text_area(
+        "Masukkan kalimat yang ingin dianalisis:",
+        value=st.session_state.input_text,
+        height=110,
+        placeholder="Ketik kalimat di sini..."
+    )
+
+    if st.button("Analisis Kalimat", type="primary", use_container_width=True):
+        cleaned = user_text.strip()
+        if len(cleaned.split()) < 2:
+            st.warning("Masukkan minimal 2 kata agar model dapat membaca konteks kalimat dengan baik.")
+        else:
+            with st.spinner("Memuat model & menganalisis kalimat..."):
+                sarkas_tok, sarkas_mod, sent_tok, sent_mod = load_models()
+
+                if bahasa.startswith("Bahasa Indonesia"):
+                    text_for_model, err = translate_to_en(cleaned)
+                    if err:
+                        st.error(err)
+                        st.stop()
+                    st.info(f"**Status Terjemahan (ID → EN):** {text_for_model}")
+                else:
+                    text_for_model = cleaned
+                    st.info("**Status Terjemahan:** Tidak diperlukan (input langsung Bahasa Inggris).")
+
+                res = analyze_text(text_for_model, sarkas_tok, sarkas_mod, sent_tok, sent_mod)
+
+            st.divider()
+            if res["is_sarcastic"]:
+                st.error(f"### 😏 Terdeteksi: **{res['sarkas_label']}** ({res['sarkas_conf']:.2f}%)")
+            else:
+                st.success(f"### 🙂 Terdeteksi: **{res['sarkas_label']}** ({res['sarkas_conf']:.2f}%)")
+
+            col_a, col_b = st.columns(2)
+            col_a.metric("Probabilitas Sarkasme", f"{res['prob_sarkas']:.2f}%")
+            col_b.metric("Probabilitas Non-Sarkasme", f"{res['prob_non_sarkas']:.2f}%")
+
+            st.markdown("#### 🔄 Hasil Sentiment-Flip")
+            col_s1, col_s2 = st.columns(2)
+            col_s1.metric("Sentimen Permukaan (Literal)", res["surface_sentiment"], f"{res['sent_conf']:.1f}% yakin")
+            col_s2.metric("Sentimen Sebenarnya", res["true_sentiment"].split(" (")[0])
+            st.write(res["flip_note"])
+
+            st.caption(
+                "Catatan: Model paling akurat pada pola kontras kalimat. Sarkasme yang sangat bergantung pada "
+                "konteks budaya lokal atau referensi tokoh spesifik masih menjadi ruang pengembangan selanjutnya."
+            )
+
+
+with tab2:
+    st.write("Masukkan beberapa kalimat sekaligus (**1 baris = 1 kalimat**, maksimal 15 baris).")
+    batch_lang = st.radio(
+        "Bahasa input batch:",
+        ["Bahasa Indonesia (Auto-Translate)", "Bahasa Inggris"],
+        horizontal=True,
+        key="batch_lang"
+    )
+    batch_default = (
+        "Wah hebat banget pelayanannya, nunggu 2 jam baru dilayani.\n"
+        "Makanannya enak dan pelayanannya ramah sekali.\n"
+        "Senang sekali rasanya WiFi mati tepat saat mau kumpul tugas."
+    )
+    batch_input = st.text_area("Daftar kalimat:", value=batch_default, height=140)
+
+    if st.button("Analisis Semua Baris", type="primary", use_container_width=True):
+        lines = [ln.strip() for ln in batch_input.splitlines() if len(ln.strip().split()) >= 2][:15]
+        if not lines:
+            st.warning("Masukkan minimal satu kalimat (minimal 2 kata per baris).")
+        else:
+            with st.spinner(f"Menganalisis {len(lines)} kalimat..."):
+                sarkas_tok, sarkas_mod, sent_tok, sent_mod = load_models()
+                rows = []
+                for ln in lines:
+                    if batch_lang.startswith("Bahasa Indonesia"):
+                        en_text, err = translate_to_en(ln)
+                        if err:
+                            rows.append({
+                                "Kalimat Asli": ln,
+                                "Terjemahan (EN)": f"Error: {err}",
+                                "Deteksi": "-",
+                                "Confidence": "-",
+                                "Sentimen Permukaan": "-",
+                                "Sentimen Sebenarnya": "-",
+                            })
+                            continue
+                    else:
+                        en_text = ln
+
+                    res = analyze_text(en_text, sarkas_tok, sarkas_mod, sent_tok, sent_mod)
+                    rows.append({
+                        "Kalimat Asli": ln,
+                        "Terjemahan (EN)": en_text,
+                        "Deteksi": res["sarkas_label"],
+                        "Confidence": f"{res['sarkas_conf']:.2f}%",
+                        "Sentimen Permukaan": res["surface_sentiment"],
+                        "Sentimen Sebenarnya": res["true_sentiment"],
+                    })
+
+            result_df = pd.DataFrame(rows)
+            st.dataframe(result_df, use_container_width=True, hide_index=True)
+            csv_data = result_df.to_csv(index=False).encode("utf-8")
+            st.download_button(
+                "⬇️ Download Hasil (CSV)",
+                data=csv_data,
+                file_name="hasil_ceksarkas_ai.csv",
+                mime="text/csv",
+                use_container_width=True
+            )
