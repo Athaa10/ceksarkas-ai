@@ -1,8 +1,9 @@
 import streamlit as st
 import pandas as pd
+import requests
 import torch
 from transformers import AutoTokenizer, AutoModelForSequenceClassification
-from deep_translator import GoogleTranslator
+from deep_translator import GoogleTranslator, MyMemoryTranslator
 
 st.set_page_config(
     page_title="Cek Sarkas AI",
@@ -25,15 +26,40 @@ def load_models():
 
     return sarkas_tok, sarkas_mod, sent_tok, sent_mod
 
+@st.cache_data(ttl=3600, show_spinner=False)
 def translate_to_en(text: str):
-    """Menerjemahkan teks Bahasa Indonesia ke Bahasa Inggris dengan penanganan error yang bersih."""
+    """Menerjemahkan ID -> EN dengan 3 jalur cadangan otomatis agar tahan rate-limit server."""
+    errors = []
+
+    try:
+        resp = requests.get(
+            "https://translate.googleapis.com/translate_a/single",
+            params={"client": "gtx", "sl": "id", "tl": "en", "dt": "t", "q": text},
+            timeout=8,
+        )
+        if resp.status_code == 200:
+            data = resp.json()
+            translated = "".join(part[0] for part in data[0] if part[0]).strip()
+            if translated:
+                return translated, None
+    except Exception as e:
+        errors.append(f"GTX: {e}")
+
+    try:
+        translated = MyMemoryTranslator(source="id-ID", target="en-GB").translate(text)
+        if translated and translated.strip() and "MYMEMORY WARNING" not in translated.upper():
+            return translated.strip(), None
+    except Exception as e:
+        errors.append(f"MyMemory: {e}")
+
     try:
         translated = GoogleTranslator(source="id", target="en").translate(text)
-        if not translated or not translated.strip():
-            return None, "Hasil terjemahan kosong. Coba gunakan kalimat yang lebih lengkap."
-        return translated.strip(), None
+        if translated and translated.strip():
+            return translated.strip(), None
     except Exception as e:
-        return None, f"Layanan terjemahan sedang bermasalah: {e}"
+        errors.append(f"Google: {e}")
+
+    return None, "Semua layanan terjemahan sedang sibuk. Coba lagi sebentar atau gunakan input Bahasa Inggris."
 
 def analyze_text(text_en: str, sarkas_tok, sarkas_mod, sent_tok, sent_mod):
     s_inputs = sarkas_tok(
