@@ -251,12 +251,25 @@ with tab2:
         horizontal=True,
         key="batch_lang"
     )
-    batch_default = (
-        "Wah hebat banget pelayanannya, nunggu 2 jam baru dilayani.\n"
-        "Makanannya enak dan pelayanannya ramah sekali.\n"
-        "Senang sekali rasanya WiFi mati tepat saat mau kumpul tugas."
+   if batch_lang.startswith("Bahasa Indonesia"):
+        batch_default = (
+            "Wah hebat banget pelayanannya, nunggu 2 jam baru dilayani.\n"
+            "Makanannya enak dan pelayanannya ramah sekali.\n"
+            "Senang sekali rasanya WiFi mati tepat saat mau kumpul tugas."
+        )
+    else:
+        batch_default = (
+            "Oh wonderful, another 3-hour meeting that could have been an email.\n"
+            "The food was delicious and the staff were very friendly.\n"
+            "I just love it when the WiFi dies right before my deadline."
+        )
+
+    batch_input = st.text_area(
+        "Daftar kalimat:",
+        value=batch_default,
+        height=140,
+        key=f"batch_input_{batch_lang}"
     )
-    batch_input = st.text_area("Daftar kalimat:", value=batch_default, height=140)
 
     if st.button("Analisis Semua Baris", type="primary", use_container_width=True):
         lines = [ln.strip() for ln in batch_input.splitlines() if len(ln.strip().split()) >= 2][:15]
